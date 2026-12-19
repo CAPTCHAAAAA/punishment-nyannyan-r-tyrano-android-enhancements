@@ -16,15 +16,17 @@
   var PANEL_W = 1352, HEADER_H = 143, GRID_H = 237, ROOMY_GRID_H = 285, FOOTER_H = 112;
   var VIDEO_W = 764, VIDEO_H = 1080, SIDE_W = 338;
   var HOLD_DELAY = 360, FAST_RATE = 2, SCRUB_PREVIEW_MS = 100;
+  var SWIPE_SLOP = 14, DOUBLE_TAP_MS = 280, DOUBLE_TAP_PX = 28, SCRUB_FADE_MS = 280;
 
   var hud, topwrapEl, scenesEl, bottomEl, listsEl, probe, gestureEl, progressEl;
+  var scrubTimeEl, scrubDeltaEl, scrubClockEl;
   var voiceEl, bgmEl, voiceFill, bgmFill, modeBtns, playBtns, utilBtns;
   var started = false;
   var elIds = new WeakMap(); var nextElId = 1;
   var state = { active: false, sig: '', entries: [], theme: 'n' };
   var volHoldUntil = 0, volEditing = null;
   var lastGeomKey = '';
-  var scrub = null, settlingScrub = null, gesture = null;
+  var scrub = null, settlingScrub = null, gesture = null, lastTap = null, scrubHideTimer = null;
   var suppressGestureClick = false, suppressGestureTarget = null, suppressGestureTimer = null;
   var pollTimer = null, updateFrame = null;
   var pendingControls = null, controlTimer = null;
@@ -89,8 +91,9 @@
         <div id="pv-scenes" hidden></div>
       </div>
       <div id="pv-gesture"></div>
-      <div id="pv-progress" role="slider" aria-label="进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span class="pv-scrub-track" aria-hidden="true"><span class="pv-scrub-fill"></span><span class="pv-scrub-thumb"></span></span>
+      <div id="pv-progress" aria-hidden="true">
+        <div class="pv-scrub-time"><span class="pv-scrub-delta"></span><span class="pv-scrub-clock"></span></div>
+        <span class="pv-scrub-track"><span class="pv-scrub-fill"></span></span>
       </div>
       <div class="pv-panel" id="pv-bottom">
         <div id="pv-lists" hidden></div>
@@ -111,6 +114,9 @@
     topwrapEl = hud.querySelector('#pv-topwrap'); scenesEl = hud.querySelector('#pv-scenes');
     bottomEl = hud.querySelector('#pv-bottom'); listsEl = hud.querySelector('#pv-lists');
     gestureEl = hud.querySelector('#pv-gesture'); progressEl = hud.querySelector('#pv-progress');
+    scrubTimeEl = progressEl.querySelector('.pv-scrub-time');
+    scrubDeltaEl = progressEl.querySelector('.pv-scrub-delta');
+    scrubClockEl = progressEl.querySelector('.pv-scrub-clock');
     modeBtns = hud.querySelectorAll('.pv-mode-hit'); playBtns = hud.querySelectorAll('.pv-play');
     utilBtns = hud.querySelectorAll('.pv-tb');
     voiceEl = hud.querySelector('#pv-voice'); bgmEl = hud.querySelector('#pv-bgm');
@@ -138,7 +144,6 @@
         scheduleUpdates();
       }
     });
-    bindProgress();
     bindGestures();
   }
 
@@ -206,45 +211,57 @@
     });
   }
 
-  // A movie can be replaced, or the engine can reuse its element for a new file.
-  function beginPointer(ev, el) {
-    if (scrub || gesture || !ev.isPrimary || ev.button !== 0) return null;
-    var v = videoEl(); if (!v) return null;
-    ev.preventDefault(); ev.stopPropagation();
-    try { el.setPointerCapture(ev.pointerId); } catch (err) {}
-    return { id: ev.pointerId, el: el, video: v, src: v.currentSrc || v.src };
+  function formatClock(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function formatDelta(delta) {
+    var sign = delta >= 0 ? '+' : '−';
+    return sign + Math.abs(delta).toFixed(1) + 's';
+  }
+  function showScrubUi(ratio, targetSec, startSec, duration) {
+    clearTimeout(scrubHideTimer); scrubHideTimer = null;
+    progressEl.style.setProperty('--pv-scrub-position', (ratio * 100).toFixed(2) + '%');
+    scrubDeltaEl.textContent = formatDelta(targetSec - startSec);
+    scrubClockEl.textContent = formatClock(targetSec) + ' / ' + formatClock(duration);
+    progressEl.classList.add('pv-scrubbing');
+  }
+  function hideScrubUi(immediate) {
+    clearTimeout(scrubHideTimer); scrubHideTimer = null;
+    if (immediate) {
+      progressEl.classList.remove('pv-scrubbing');
+      progressEl.style.removeProperty('--pv-scrub-position');
+      return;
+    }
+    scrubHideTimer = setTimeout(function () {
+      scrubHideTimer = null;
+      if (!scrub && !settlingScrub) {
+        progressEl.classList.remove('pv-scrubbing');
+      }
+    }, SCRUB_FADE_MS);
   }
   function sameMovie(op) {
     return state.active && !document.hidden && op.video === videoEl() &&
       op.src === (op.video.currentSrc || op.video.src);
   }
-  function release(op) {
-    try { if (op.el.hasPointerCapture(op.id)) op.el.releasePointerCapture(op.id); } catch (err) {}
+  function swipeRatio(op, x) {
+    var spanSec = Math.min(op.duration, 16);
+    var deltaSec = ((x - op.startX) / Math.max(1, op.rect.width)) * spanSec;
+    var target = Math.max(0, Math.min(op.duration, op.startTime + deltaSec));
+    return { target: target, ratio: target / op.duration };
   }
-  function scrubRatio(op, x) {
-    return Math.max(0, Math.min(1, (x - op.rect.left) / Math.max(1, op.rect.width)));
-  }
-  function updateScrubThumb(op, ratio) {
-    progressEl.style.setProperty('--pv-scrub-position', (ratio * 100).toFixed(2) + '%');
-    progressEl.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
-    progressEl.classList.add('pv-scrubbing');
-  }
-  function clearScrub(op) {
+  function clearScrub(op, immediate) {
     if (op.previewTimer != null) clearTimeout(op.previewTimer);
     if (op.onSeeked) op.video.removeEventListener('seeked', op.onSeeked);
     if (scrub === op) scrub = null;
     if (settlingScrub === op) settlingScrub = null;
-    progressEl.classList.remove('pv-scrubbing');
-    progressEl.style.removeProperty('--pv-scrub-position');
-    var duration = op.video.duration, current = op.video.currentTime;
-    if (isFinite(duration) && duration > 0 && isFinite(current)) {
-      progressEl.setAttribute('aria-valuenow', String(Math.round(Math.max(0, Math.min(1, current / duration)) * 100)));
-    }
+    hideScrubUi(!!immediate);
   }
   function dispatchScrubSeek(op, ratio, final) {
-    if (!sameMovie(op)) { clearScrub(op); return; }
+    if (!sameMovie(op)) { clearScrub(op, true); return; }
     var duration = op.video.duration;
-    if (!isFinite(duration) || duration <= 0) { clearScrub(op); return; }
+    if (!isFinite(duration) || duration <= 0) { clearScrub(op, true); return; }
     if (op.video.seeking) {
       if (final) {
         op.finalRatio = ratio;
@@ -258,7 +275,7 @@
     }
     var target = Math.max(0, Math.min(duration, ratio * duration));
     if (Math.abs(target - op.video.currentTime) < 0.001) {
-      if (final) clearScrub(op);
+      if (final) clearScrub(op, false);
       return;
     }
     op.awaitingSeek = true;
@@ -268,7 +285,7 @@
       if (final) op.finalSeekSent = true;
     } catch (e) {
       op.awaitingSeek = false;
-      if (final) clearScrub(op);
+      if (final) clearScrub(op, true);
     }
   }
   function scheduleScrubPreview(op) {
@@ -288,62 +305,51 @@
       dispatchScrubSeek(op, ratio, false);
     }, remaining);
   }
+  function beginScrubFromGesture(g, clientX) {
+    var v = g.video;
+    if (!v || !isFinite(v.duration) || v.duration <= 0) return null;
+    abandonSettlingScrub();
+    var op = {
+      id: g.id, video: v, src: g.src, target: g.target,
+      rect: g.rect, startX: g.x, startTime: v.currentTime, duration: v.duration,
+      awaitingSeek: v.seeking, pendingRatio: null, lastSeekAt: -Infinity,
+      finishing: false, finalSeekSent: false
+    };
+    op.onSeeked = function () {
+      if (op !== scrub && op !== settlingScrub) return;
+      if (!sameMovie(op)) { clearScrub(op, true); return; }
+      op.awaitingSeek = false;
+      if (op.finishing) {
+        if (!op.finalSeekSent) dispatchScrubSeek(op, op.finalRatio, true);
+        else clearScrub(op, false);
+      } else {
+        scheduleScrubPreview(op);
+      }
+    };
+    v.addEventListener('seeked', op.onSeeked);
+    scrub = op;
+    var cur = swipeRatio(op, clientX);
+    showScrubUi(cur.ratio, cur.target, op.startTime, op.duration);
+    dispatchScrubSeek(op, cur.ratio, false);
+    return op;
+  }
   function endScrub(ev) {
     var op = scrub;
     if (!op || (ev && op.id !== ev.pointerId)) return;
     if (ev && ev.type !== 'pointerup' && op.finishing) return;
     if (op.previewTimer != null) { clearTimeout(op.previewTimer); op.previewTimer = null; }
     if (ev && ev.type === 'pointerup' && sameMovie(op)) {
-      var ratio = scrubRatio(op, ev.clientX);
-      updateScrubThumb(op, ratio);
+      var cur = swipeRatio(op, ev.clientX);
+      showScrubUi(cur.ratio, cur.target, op.startTime, op.duration);
       op.pendingRatio = null;
-      op.finalRatio = ratio;
+      op.finalRatio = cur.ratio;
       op.finishing = true;
       scrub = null;
       settlingScrub = op;
-      release(op);
-      if (!op.awaitingSeek && !op.video.seeking) dispatchScrubSeek(op, ratio, true);
+      if (!op.awaitingSeek && !op.video.seeking) dispatchScrubSeek(op, cur.ratio, true);
       return;
     }
-    release(op);
-    clearScrub(op);
-  }
-  function bindProgress() {
-    progressEl.addEventListener('pointerdown', function (ev) {
-      var v = videoEl(); if (!v || !isFinite(v.duration) || v.duration <= 0) return;
-      abandonSettlingScrub();
-      var op = beginPointer(ev, progressEl); if (!op) return;
-      scrub = op;
-      op.rect = progressEl.getBoundingClientRect();
-      op.awaitingSeek = v.seeking;
-      op.pendingRatio = scrubRatio(op, ev.clientX);
-      op.lastSeekAt = -Infinity;
-      op.onSeeked = function () {
-        if (op !== scrub && op !== settlingScrub) return;
-        if (!sameMovie(op)) { clearScrub(op); return; }
-        op.awaitingSeek = false;
-        if (op.finishing) {
-          if (!op.finalSeekSent) dispatchScrubSeek(op, op.finalRatio, true);
-          else clearScrub(op);
-        } else {
-          scheduleScrubPreview(op);
-        }
-      };
-      v.addEventListener('seeked', op.onSeeked);
-      updateScrubThumb(op, op.pendingRatio);
-      var initialRatio = op.pendingRatio;
-      op.pendingRatio = null;
-      dispatchScrubSeek(op, initialRatio, false);
-    });
-    progressEl.addEventListener('pointermove', function (ev) {
-      var op = scrub; if (!op || op.id !== ev.pointerId) return;
-      op.pendingRatio = scrubRatio(op, ev.clientX);
-      updateScrubThumb(op, op.pendingRatio);
-      scheduleScrubPreview(op);
-    });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
-      progressEl.addEventListener(type, endScrub);
-    });
+    clearScrub(op, true);
   }
   function abandonSettlingScrub() {
     var op = settlingScrub;
@@ -351,10 +357,10 @@
     if (op.previewTimer != null) clearTimeout(op.previewTimer);
     if (op.onSeeked) op.video.removeEventListener('seeked', op.onSeeked);
     settlingScrub = null;
-    progressEl.classList.remove('pv-scrubbing');
-    progressEl.style.removeProperty('--pv-scrub-position');
+    hideScrubUi(true);
   }
-  // The video surface only recognizes a right-side long press for temporary 2x playback.
+  // Blank video area supports: right-side long press (2x), horizontal swipe (relative seek),
+  // and double-tap (toggle native pause button in sync with the top rail).
   function origTransport() { return orig('button_1'); }
   function transportClick(index) { var a = origTransport(); if (a[index]) { a[index].click(); return true; } return false; }
   function skipWouldMissNext() {
@@ -375,8 +381,18 @@
     clearControls();
     transportClick(3);
   }
+  function armSuppressClick(target) {
+    suppressGestureClick = true;
+    suppressGestureTarget = target;
+    clearTimeout(suppressGestureTimer);
+    suppressGestureTimer = setTimeout(function () {
+      suppressGestureClick = false;
+      suppressGestureTarget = null;
+    }, 700);
+  }
   function startHold(op) {
-    if (gesture !== op || op.moved || !op.forward || !sameMovie(op)) return;
+    if (gesture !== op || op.moved || op.swiping || !op.forward || !sameMovie(op)) return;
+    lastTap = null;
     op.holding = true;
     op.rate = op.video.playbackRate;
     op.video.playbackRate = FAST_RATE;
@@ -387,18 +403,38 @@
     gesture = null;
     clearTimeout(op.holdTimer);
     if (op.rate != null && op.video.playbackRate === FAST_RATE) op.video.playbackRate = op.rate;
-    if (ev && ev.type === 'pointerup' && op.holding) {
-      suppressGestureClick = true;
-      suppressGestureTarget = op.target;
-      clearTimeout(suppressGestureTimer);
-      suppressGestureTimer = setTimeout(function () {
-        suppressGestureClick = false;
-        suppressGestureTarget = null;
-      }, 700);
+    if (op.swiping) {
+      lastTap = null;
+      endScrub(ev);
+      if (ev && ev.type === 'pointerup') armSuppressClick(op.target);
+      return;
     }
+    if (ev && ev.type === 'pointerup' && op.holding) {
+      lastTap = null;
+      armSuppressClick(op.target);
+      return;
+    }
+    if (ev && ev.type === 'pointerup' && !op.moved && sameMovie(op) &&
+        !document.body.classList.contains('pv-osh-live') &&
+        !document.body.classList.contains('pv-script-input-live')) {
+      var t = now();
+      if (lastTap && lastTap.video === op.video && lastTap.src === op.src &&
+          t - lastTap.at <= DOUBLE_TAP_MS &&
+          Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) <= DOUBLE_TAP_PX) {
+        lastTap = null;
+        armSuppressClick(op.target);
+        clearControls();
+        transportClick(1);
+        scheduleUpdates();
+      } else {
+        lastTap = { at: t, x: ev.clientX, y: ev.clientY, video: op.video, src: op.src };
+      }
+      return;
+    }
+    if (op.moved || !ev || ev.type !== 'pointerup') lastTap = null;
   }
   function cancelInteraction() {
-    endScrub(); endGesture(); abandonSettlingScrub();
+    lastTap = null; endScrub(); endGesture(); abandonSettlingScrub();
   }
   function bindGestures() {
     function inVideo(x, y) {
@@ -416,7 +452,7 @@
       var r = gestureEl.getBoundingClientRect();
       gesture = {
         id: ev.pointerId, video: v, src: v.currentSrc || v.src, target: ev.target,
-        x: ev.clientX, y: ev.clientY, moved: false,
+        rect: r, x: ev.clientX, y: ev.clientY, moved: false, swiping: false,
         forward: ev.clientX >= r.left + r.width / 2
       };
       var op = gesture;
@@ -425,9 +461,26 @@
     document.addEventListener('pointermove', function (ev) {
       var op = gesture;
       if (!op || ev.pointerId !== op.id || op.holding) return;
-      if (Math.abs(ev.clientX - op.x) > 14 || Math.abs(ev.clientY - op.y) > 14) {
+      var dx = ev.clientX - op.x, dy = ev.clientY - op.y;
+      if (op.swiping) {
+        var s = scrub;
+        if (s && s.id === op.id) {
+          var cur = swipeRatio(s, ev.clientX);
+          s.pendingRatio = cur.ratio;
+          showScrubUi(cur.ratio, cur.target, s.startTime, s.duration);
+          scheduleScrubPreview(s);
+        }
+        return;
+      }
+      if (!op.moved && (Math.abs(dx) > SWIPE_SLOP || Math.abs(dy) > SWIPE_SLOP)) {
         op.moved = true;
+        lastTap = null;
         clearTimeout(op.holdTimer);
+        if (Math.abs(dx) >= SWIPE_SLOP && Math.abs(dx) > Math.abs(dy) * 1.2 && sameMovie(op) &&
+            !document.body.classList.contains('pv-osh-live') &&
+            !document.body.classList.contains('pv-script-input-live')) {
+          if (beginScrubFromGesture(op, ev.clientX)) op.swiping = true;
+        }
       }
     }, true);
     ['pointerup', 'pointercancel'].forEach(function (type) {
@@ -780,10 +833,9 @@
     hud.style.setProperty('--pv-u', u);
     topwrapEl.style.top = y + 'px';
     bottomEl.style.top = videoBottom + 'px';
-    // A transparent scrub target over the original seek strip at the foot of the picture.
-    var seekH = 96 * s;
-    progressEl.style.top = (videoBottom - seekH) + 'px';
-    progressEl.style.height = seekH + 'px';
+    // Visual-only swipe HUD spans the video frame without capturing taps.
+    progressEl.style.top = videoTop + 'px';
+    progressEl.style.height = (VIDEO_H * s) + 'px';
   }
 
   function tick() {
@@ -868,7 +920,10 @@
     if (started) return; started = true;
     createHud(); ensureProbe();
     document.addEventListener('pause', function (ev) {
-      if (ev.target === videoEl() && state.active) markOshioki();
+      if (ev.target === videoEl() && state.active) { markOshioki(); scheduleUpdates(); }
+    }, true);
+    document.addEventListener('play', function (ev) {
+      if (ev.target === videoEl() && state.active) scheduleUpdates();
     }, true);
     document.addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('.pv-osh')) scheduleUpdates();

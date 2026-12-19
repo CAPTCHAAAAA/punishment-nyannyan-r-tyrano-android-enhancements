@@ -58,8 +58,8 @@
     box.innerHTML = `
       <span class="ny-tip-hint"><b>轻触此处</b>查看手势</span>
       <span class="ny-tip-guide" aria-hidden="true">
-        <span class="ny-tip-group"><b>单击</b><span>剧情操作</span><b>长按右侧</b><span>2 倍速</span></span>
-        <span class="ny-tip-group"><b>底部拖动</b><span>调整进度</span><b>长按全屏</b><span>原画<i>/</i>高清</span></span>
+        <span class="ny-tip-group"><b>双击</b><span>暂停<i>/</i>继续</span><b>长按右侧</b><span>2 倍速</span></span>
+        <span class="ny-tip-group"><b>横划</b><span>调整进度</span><b>长按全屏</b><span>原画<i>/</i>高清</span></span>
       </span>`;
     guide = box.querySelector('.ny-tip-guide');
     box.addEventListener('click', function (event) {

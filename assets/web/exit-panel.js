@@ -16,17 +16,20 @@
     status.hidden = false;
     status.scrollIntoView({block: 'nearest'});
   }
+  var REPO_URL = 'https://github.com/CAPTCHAAAAA/punishment-nyannyan-r-tyrano-android-enhancements';
   function storeError() { showError('无法打开浏览器，请在 DLsite 搜索 RJ01543217。'); }
+  function repoError() { showError('无法打开浏览器，请访问 ' + REPO_URL + '。'); }
   function request(action) {
     if (!session || pending || closing) return;
     if (!window.appJsInterface || !appJsInterface.onPanelAction) {
       if (action === 'store') storeError();
+      else if (action === 'repo') repoError();
       else showError('当前环境无法执行此操作，请返回游戏。');
       return;
     }
     find('status').hidden = true;
     pending = action;
-    if (action === 'store') appJsInterface.onPanelAction();
+    if (action === 'store' || action === 'repo') appJsInterface.onPanelAction();
     else dismiss();
   }
   function takeAction() {
@@ -99,7 +102,7 @@
             <header><span>Punishment NyanNyan R</span><span id="nx-version"></span></header>
             <dl>
               <dt>原作</dt><dd lang="ja">ぬるぬる坊主</dd>
-              <dt>Android 移植</dt><dd><span>GitHub · </span>CAPTCHAAAAA</dd>
+              <dt>Android 移植</dt><dd><span>GitHub · </span><button type="button" id="nx-author">CAPTCHAAAAA</button></dd>
             </dl>
           </div>
           <div class="nx-support">
@@ -114,6 +117,7 @@
         </div>
       </section>`;
     find('cancel').onclick = close;
+    find('author').onclick = function () { request('repo'); };
     find('store').onclick = function () { request('store'); };
     find('confirm').onclick = function () { request(titleMode ? 'title' : 'exit'); };
     root.addEventListener('keydown', onKey);
@@ -173,5 +177,5 @@
     opener = null;
   }
   function toggle(version, scale) { if (session) close(); else open(version, scale, false); }
-  window.NyanExit = {open:open, toggle:toggle, close:close, isOpen:isOpen, takeAction:takeAction, storeError:storeError};
+  window.NyanExit = {open:open, toggle:toggle, close:close, isOpen:isOpen, takeAction:takeAction, storeError:storeError, repoError:repoError};
 })();

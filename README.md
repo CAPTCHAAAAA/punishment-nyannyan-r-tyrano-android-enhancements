@@ -7,11 +7,11 @@
 ## 目录结构
 
 - `assets/web/`：移动端竖屏交互与视觉增强层
-  - `portrait.js` / `portrait.css`：竖屏动态布局、操作精简（单击交给剧情脚本、右侧空白长按 2 倍速）、串行拖拽进度条
+  - `portrait.js` / `portrait.css`：竖屏动态布局、空白处双击暂停（联动原版上方暂停钮高亮）、空白处横划相对调进度（无底半透时间 + 3 px 磨砂胶囊细线）、右侧空白长按 2 倍速
   - `exit-panel.js` / `exit-panel.css` / `tactile-ui.css`：硬角磨砂退出/回标题弹窗与状态保护
   - `title-tips.js` / `title-tips.css`：标题菜单手势提示
   - `continuity.js`：切段画面保持与 QTE 后续帧预备
-  - `local-resample.js`：可选 WebGL Catmull–Rom 本地视频缩放（默认关闭）
+  - `local-resample.js`：可选 WebGL Catmull–Rom 本地视频缩放（默认关闭，clamp 权重 `0.8`）
   - `CREDITS.txt`：署名文件
 - `assets/data/portrait/reflow/`：运行时重绘 HUD 贴图（224 张 PNG）
 - `tools/hud_layers/`：分层源文件（266 个文件，含 `main` / `queen-1` / `queen-2` / `pre` / `post`）

@@ -33,6 +33,11 @@
 #nyan-exit dd { font: 500 .965em/1.48 var(--ny-latin); color: rgba(238,246,255,.82); overflow-wrap: anywhere; }
 #nyan-exit dd[lang="ja"] { font: 400 .965em/1.48 var(--ny-font); }
 #nyan-exit dd span { color: rgba(215,234,252,.65); }
+#nyan-exit #nx-author {
+  margin: -8px -4px; padding: 8px 4px; color: inherit; font: inherit; letter-spacing: inherit;
+  text-decoration: underline; text-decoration-color: rgba(215,234,252,.42);
+  text-underline-offset: .22em; text-decoration-thickness: 1px;
+}
 #nyan-exit .nx-support { margin: 17px 4px 0; }
 #nyan-exit .nx-support p { color: rgba(226,238,254,.62); font: 400 .929em/1.62 var(--ny-font); text-wrap: pretty; }
 #nyan-exit #nx-status { color: #ffd5a1; padding: 4px 0; }
