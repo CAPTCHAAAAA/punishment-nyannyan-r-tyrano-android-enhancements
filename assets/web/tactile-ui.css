@@ -1,0 +1,33 @@
+/* Shared cool slate material. Only the outer panel samples the backdrop. */
+#nyan-title-tips, #nyan-exit {
+  --ny-font: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --ny-latin: 'Source Han Sans CN', 'Segoe UI', 'Roboto', var(--ny-font);
+  --ny-text: rgba(245,250,255,.95);
+  --ny-body: rgba(228,240,254,.76);
+  --ny-subtle: rgba(218,234,253,.55);
+  --ny-accent: rgba(167,221,251,.93);
+  --ny-in: 420ms cubic-bezier(.29,.22,.26,1);
+  --ny-out: 275ms cubic-bezier(.36,.04,.34,1);
+  --ny-hover: 500ms cubic-bezier(.22,1,.36,1);
+  --ny-press: 80ms cubic-bezier(.2,0,0,1);
+  --ny-release: 150ms cubic-bezier(.16,1,.3,1);
+  font-family: var(--ny-font);
+  color: var(--ny-text);
+  text-align: left;
+  letter-spacing: normal;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+#nyan-title-tips, #nyan-title-tips *, #nyan-exit, #nyan-exit * { box-sizing: border-box; }
+#nyan-title-tips[hidden], #nyan-exit[hidden], #nyan-exit [hidden] { display: none; }
+#nyan-exit .ny-glass {
+  width: 100%; max-width: 372px; border: 0; border-radius: 0;
+  background: rgba(16,27,42,.64);
+  -webkit-backdrop-filter: blur(40px) saturate(1.34);
+  backdrop-filter: blur(40px) saturate(1.34);
+  box-shadow: 0 14px 30px rgba(13,7,12,.17), 0 2px 8px rgba(13,7,12,.055),
+              inset 0 .5px 0 rgba(255,255,255,.06);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #nyan-exit .ny-glass { background: rgba(19,30,44,.95); }
+}

@@ -1,0 +1,19 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+__pycache__/
+*.pyc
+
+# Never commit copyrighted original game assets or APK binaries
+/assets/original-game/
+*.apk
+*.aab
+*.zip
+*.rar
+*.mp4
+*.ogg
+*.wav
+*.mp3

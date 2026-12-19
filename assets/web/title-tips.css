@@ -1,0 +1,48 @@
+/* Only the empty space below the title accepts taps. No persistent graphic. */
+#nyan-title-tips {
+  position: fixed; z-index: 1; left: 0; top: var(--ny-tip-top);
+  width: 100%; height: calc(100% - var(--ny-tip-top));
+  height: calc(100% - var(--ny-tip-top) - env(safe-area-inset-bottom, 0px));
+  margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent;
+  appearance: none; -webkit-appearance: none; cursor: pointer; user-select: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#nyan-title-tips:focus { outline: none; }
+#nyan-title-tips:focus-visible { outline: 1px solid #8794a4; outline-offset: -3px; }
+#nyan-title-tips .ny-tip-hint, #nyan-title-tips .ny-tip-guide {
+  position: absolute; top: 19px; top: clamp(16px, 8.5%, 26px);
+  left: 6.1%; left: clamp(18px, 6.1%, 26px); text-align: left;
+  white-space: nowrap; pointer-events: none; opacity: 0;
+  transition: opacity 300ms cubic-bezier(.29,.22,.26,1);
+}
+#nyan-title-tips .ny-tip-hint {
+  font: 400 13px/20px var(--ny-font); letter-spacing: .02em;
+  color: rgba(213,225,240,.61); transition-duration: 610ms;
+}
+#nyan-title-tips .ny-tip-hint b { color: rgba(225,235,249,.79); font-weight: 400; }
+#nyan-title-tips[data-mode="hint"] .ny-tip-hint { opacity: 1; }
+#nyan-title-tips[data-mode="open"] .ny-tip-hint { transition-duration: 120ms; }
+#nyan-title-tips .ny-tip-guide {
+  display: grid; grid-template-columns: max-content max-content;
+  column-gap: 28px; column-gap: clamp(22px, 8.3vw, 38px);
+  font: 400 13px/20px var(--ny-font); font-size: clamp(12px, 3.48vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+#nyan-title-tips .ny-tip-group {
+  display: grid; grid-template-columns: max-content max-content;
+  gap: 10px 12px; column-gap: clamp(10px, 3.3vw, 14px); align-items: baseline;
+}
+#nyan-title-tips .ny-tip-group b { font-weight: 500; color: rgba(231,241,255,.88); }
+#nyan-title-tips .ny-tip-group span { color: rgba(212,224,241,.67); }
+#nyan-title-tips .ny-tip-group i { font-style: normal; opacity: .55; margin: 0 .18em; }
+#nyan-title-tips[data-mode="open"] .ny-tip-guide { opacity: 1; transition-duration: 340ms; transition-delay: 100ms; }
+@media (max-width: 344px) {
+  #nyan-title-tips .ny-tip-guide { column-gap: 18px; }
+  #nyan-title-tips .ny-tip-group { column-gap: 8px; }
+  #nyan-title-tips .ny-tip-hint { font-size: 12.5px; }
+}
+#nyan-title-tips.ny-tip-compact .ny-tip-hint, #nyan-title-tips.ny-tip-compact .ny-tip-guide { top: 14px; }
+#nyan-title-tips.ny-tip-compact .ny-tip-group { row-gap: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  #nyan-title-tips .ny-tip-hint, #nyan-title-tips .ny-tip-guide { transition: none; }
+}

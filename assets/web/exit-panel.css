@@ -1,0 +1,84 @@
+/* Input remains captured until the closing transition actually finishes. */
+#nyan-exit {
+  position: fixed; inset: 0; z-index: 2147483647; display: flex;
+  justify-content: center; align-items: center; padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  font-size: calc(14px * var(--nx-scale, 1)); line-height: 1.55; touch-action: pan-y;
+}
+#nyan-exit::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: rgba(7,14,24,.23); opacity: 0;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#nyan-exit .nx-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  max-height: 100%; opacity: 0; transform: translateY(6px) scale(.99);
+}
+#nyan-exit.nx-enter .nx-card { transform: translateY(8px) scale(.984); }
+#nyan-exit.nx-visible::before, #nyan-exit.nx-visible .nx-card { opacity: 1; transform: none; }
+#nyan-exit .nx-copy { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 21px 0; scrollbar-width: none; }
+#nyan-exit .nx-copy::-webkit-scrollbar { display: none; }
+#nyan-exit h1 { margin: 0 4px; font: 600 1.5em/1.43 var(--ny-font); letter-spacing: -.24px; color: var(--ny-text); }
+#nyan-exit p, #nyan-exit dl, #nyan-exit dt, #nyan-exit dd { margin: 0; padding: 0; }
+#nyan-exit #nx-warning { margin: 5px 4px 0; color: var(--ny-body); }
+#nyan-exit .nx-authors {
+  margin-top: 18px;
+}
+#nyan-exit header { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap;
+  font: 500 1.07em/1.4 var(--ny-latin); color: rgba(240,247,255,.87); letter-spacing: -.12px; }
+#nyan-exit #nx-version { font-size: .8em; color: var(--ny-subtle); font-variant-numeric: tabular-nums; }
+#nyan-exit dl { display: grid; grid-template-columns: minmax(max-content, 30%) 1fr; gap: 7px 6px; margin-top: 13px; align-items: baseline; }
+#nyan-exit dt { font-size: .893em; color: var(--ny-subtle); }
+#nyan-exit dd { font: 500 .965em/1.48 var(--ny-latin); color: rgba(238,246,255,.82); overflow-wrap: anywhere; }
+#nyan-exit dd[lang="ja"] { font: 400 .965em/1.48 var(--ny-font); }
+#nyan-exit dd span { color: rgba(215,234,252,.65); }
+#nyan-exit .nx-support { margin: 17px 4px 0; }
+#nyan-exit .nx-support p { color: rgba(226,238,254,.62); font: 400 .929em/1.62 var(--ny-font); text-wrap: pretty; }
+#nyan-exit #nx-status { color: #ffd5a1; padding: 4px 0; }
+#nyan-exit button {
+  margin: 0; padding: 6px 8px; border: 0; appearance: none; background: none; cursor: pointer;
+  font: 400 1em/1.35 var(--ny-font); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#nyan-exit button:focus { outline: none; }
+#nyan-exit button:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+#nyan-exit #nx-store { min-height: 44px; margin: -5px 0 -7px; padding: 0; color: var(--ny-accent); text-align: left; }
+#nyan-exit #nx-store span { font: 500 1em var(--ny-latin); }
+#nyan-exit .nx-actions {
+  flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 26px;
+  margin: 8px 21px 0; padding: 5px 0 15px;
+}
+#nyan-exit .nx-actions button {
+  flex: 0 1 auto; min-width: 0; min-height: 46px; padding: 8px 2px;
+  color: rgba(218,232,246,.72); font-size: 1.04em; white-space: nowrap;
+}
+#nyan-exit #nx-cancel { color: rgba(220,241,255,.96); }
+#nyan-exit #nx-confirm { color: rgba(245,250,255,.98); font-weight: 600; }
+#nyan-exit.nx-large dl { grid-template-columns: 1fr; row-gap: 2px; }
+#nyan-exit.nx-large dt:not(:first-child) { margin-top: 7px; }
+@media (max-height: 460px) and (min-width: 530px) {
+  #nyan-exit .nx-card { max-width: 540px; }
+  #nyan-exit .nx-copy { padding-top: 14px; }
+  #nyan-exit h1 { display: inline-block; margin-right: 8px; font-size: 1.36em; }
+  #nyan-exit #nx-warning { display: inline; }
+  #nyan-exit .nx-authors { margin-top: 10px; }
+  #nyan-exit dl { margin-top: 6px; row-gap: 3px; }
+  #nyan-exit .nx-support { margin-top: 10px; }
+  #nyan-exit .nx-actions { margin-top: 6px; padding: 2px 0 10px; }
+}
+@media (max-width: 355px) {
+  #nyan-exit .nx-copy { padding: 16px 14px 0; }
+  #nyan-exit .nx-actions { margin-inline: 14px; padding-block: 8px 10px; gap: 18px; }
+  #nyan-exit .nx-authors { padding-top: 0; }
+}
+@media (hover: hover) and (pointer: fine) {
+  #nyan-exit button:hover { filter: brightness(1.12); text-decoration: underline; text-underline-offset: .24em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #nyan-exit::before { transition: opacity var(--ny-out); }
+  #nyan-exit.nx-visible::before { transition-duration: 420ms; transition-timing-function: cubic-bezier(.29,.22,.26,1); }
+  #nyan-exit .nx-card { transition: opacity var(--ny-out), transform var(--ny-out); }
+  #nyan-exit.nx-visible .nx-card { transition: opacity var(--ny-in), transform var(--ny-in); }
+  #nyan-exit button { transition: filter var(--ny-hover), transform var(--ny-release); }
+  #nyan-exit button:active { filter: brightness(.82); transition: filter var(--ny-press); }
+}

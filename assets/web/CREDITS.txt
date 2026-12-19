@@ -1,0 +1,9 @@
+おしおき娘々Ｒ / Punishment NyanNyan R
+Android 移植版 1.4.2
+
+原作・制作：ぬるぬる坊主
+Android 移植与竖屏适配：CAPTCHAAAAA
+GitHub：https://github.com/CAPTCHAAAAA
+
+本移植版为非官方适配。游戏及所含素材的权利归原作方和各素材作者所有。
+未经授权，请勿转载、重打包或分发。
